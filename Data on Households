@@ -1,0 +1,104 @@
+library(readr)
+households <- read_csv("Data/gh_household_survey_extract.csv")
+
+glimpse(households)
+
+colSums(is.na(households))
+
+households |>
+  mutate(target_missing= is.na(extreme_poverty)) |>
+  group_by(target_missing)|>
+  summarise(rows= n(),
+            electricity= mean(electricity_access),
+            avg_size= mean(household_size))
+
+households |> count(sex_of_head)
+
+
+households <-households |>
+  mutate(sex_of_head= case_when(
+    sex_of_head%in% c("Female", "female","F","0") ~ "Female",
+    sex_of_head%in% c("Male","male", "M", "1") ~"Male"))
+households |>count(sex_of_head)
+
+households |>
+  summarise(age_over_100= sum(age_of_head> 100),
+            size_zero= sum(household_size ==0))
+
+
+sum(duplicated(households))
+
+
+households |> count(household_id, wave) |> filter(n > 1) |> nrow()
+
+
+households <- households |> distinct()
+nrow(households)
+     
+     
+households |>
+  summarise(mean_income= mean(monthly_income_ghs,na.rm= TRUE),
+            median_income= median(monthly_income_ghs, na.rm= TRUE),
+            max_income= max(monthly_income_ghs, na.rm= TRUE))     
+     
+     
+ggplot(households,aes(x= monthly_income_ghs))+
+  geom_histogram(bins= 50,fill= "#2F3192") +
+  labs(x= "Monthly householdincome (GHS)", y= "Households")     
+     
+     
+     
+     
+households |>
+  filter(!is.na(extreme_poverty))|>
+  count(extreme_poverty)|>
+  mutate(percent= round(100 *n / sum(n), 1))     
+     
+households |>
+  group_by(region)|>
+  summarise(poverty_rate= mean(extreme_poverty, na.rm= TRUE))|>
+  ggplot(aes(x =poverty_rate,y= reorder(region,poverty_rate))) +
+  geom_col(fill = "#ED1D26") +
+  labs(x= "Shareextremelypoor", y= NULL)    
+     
+households |>
+  group_by(education_level)|>
+  summarise(poverty_rate= round(mean(extreme_poverty, na.rm= TRUE),3))|>
+  arrange(poverty_rate)
+     
+model_data <-households |>filter(!is.na(extreme_poverty))
+set.seed(813)
+split <-initial_split(model_data, prop= 0.8, strata= extreme_poverty)
+train <-training(split)
+test <-testing(split)
+c(train= nrow(train),test= nrow(test))     
+     
+     
+c(train_rate = mean(train$extreme_poverty),
+  test_rate = mean(test$extreme_poverty))    
+     
+     
+length(intersect(train$household_id, test$household_id))     
+     
+     
+     
+set.seed(813)
+g_split <-group_initial_split(model_data,group= household_id,
+                              prop= 0.8)
+g_train <-training(g_split)
+g_test <-testing(g_split)
+length(intersect(g_train$household_id,g_test$household_id))     
+     
+set.seed(813)
+d_split <-group_initial_split(model_data,group= district, prop= 0.8)
+c(train_districts=n_distinct(training(d_split)$district),
+  test_districts =n_distinct(testing(d_split)$district))
+
+time_train <-model_data |>filter(wave%in% c(1, 2))
+time_test <-model_data |>filter(wave==3)
+c(train= nrow(time_train),test= nrow(time_test))     
+
+
+model_data |>
+  group_by(extreme_poverty)|>
+  summarise(median_income= median(monthly_income_ghs))
